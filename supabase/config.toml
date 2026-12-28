@@ -1,0 +1,7 @@
+project_id = "udtgiqmdtkmxiuajnuiv"
+
+# The function checks its own x-ingest-secret header, so JWT verification is off.
+[functions.ingest]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/ingest/index.ts"
