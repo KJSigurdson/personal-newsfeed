@@ -135,16 +135,18 @@ function adminKey(): string {
 const reply = (body: unknown, status = 200) => Response.json(body, { status });
 
 export async function handler(req: Request): Promise<Response> {
-  const secret = Deno.env.get("INGEST_SECRET");
-  if (!secret || req.headers.get("x-ingest-secret") !== secret) {
-    return reply({ error: "unauthorized" }, 401);
-  }
-  const { source_id } = await req.json().catch(() => ({}));
-  if (!Number.isInteger(source_id)) return reply({ error: "source_id required" }, 400);
-
+  const secret = req.headers.get("x-ingest-secret");
+  if (!secret) return reply({ error: "unauthorized" }, 401);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, adminKey(), {
     auth: { persistSession: false },
   });
+  const { data: allowed, error: e0 } = await db.rpc("check_ingest_secret", { p_secret: secret });
+  if (e0) return reply({ error: "could not verify request" }, 500);
+  if (allowed !== true) return reply({ error: "unauthorized" }, 401);
+
+  const { source_id } = await req.json().catch(() => ({}));
+  if (!Number.isInteger(source_id)) return reply({ error: "source_id required" }, 400);
+
   const { data: src, error } = await db.from("sources").select("*").eq("id", source_id).single();
   if (error) return reply({ error: error.message }, 404);
 
