@@ -69,6 +69,12 @@ export function cleanContent(html: string) {
   return { html: doc.body.innerHTML.trim(), words, full: !truncated && words >= 150 };
 }
 
+// Forum feeds wrap each post in "Published on <date>" and a "Discuss" link.
+export const stripForumWrapper = (html: string) =>
+  html
+    .replace(/^\s*Published on [^<]{5,60}(<br\s*\/?>\s*)+/i, "")
+    .replace(/(<br\s*\/?>\s*)*<a [^>]*>\s*Discuss\s*<\/a>\s*$/i, "");
+
 function imageOf(item: any): string | null {
   const media = [
     ...list(item["media:content"]),
@@ -100,10 +106,13 @@ export function parseFeed(xml: string, opts: { known?: Set<string>; since?: numb
     const published = Number.isNaN(parsed) ? Date.now() : parsed;
     if (opts.since && published < opts.since) continue;
 
-    const body = str(it["content:encoded"]) || str(it.content);
+    const desc = stripForumWrapper(str(it.description) || str(it.summary));
+    let body = str(it["content:encoded"]) || str(it.content);
+    // Some feeds (EA Forum, LessWrong) put the whole post in the description.
+    if (!body && desc.length > 1500) body = desc;
     if (body && opts.known?.has(url)) continue; // already stored in full; saves CPU
 
-    const summary = toText(str(it.description) || str(it.summary)).slice(0, 600) || null;
+    const summary = toText(desc).slice(0, 600) || null;
     const c = body ? cleanContent(body) : null;
     out.push({
       url,
